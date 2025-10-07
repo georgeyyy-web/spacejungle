@@ -1,0 +1,292 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+
+// Default export: SpaceJungleBettingComponent
+// Requirements: Tailwind CSS, framer-motion, shadcn/ui (optional for Button/Card components)
+// Drop this file into a React app that already uses Tailwind. No backend required for demo.
+
+export default function SpaceJungleBetting() {
+  // Mock user wallet (demo only)
+  const [balance, setBalance] = useState(250.0);
+  const [stake, setStake] = useState(10);
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  const [bets, setBets] = useState([]);
+  const [message, setMessage] = useState("");
+
+  // Mock events with odds; odds are decimal (e.g. 2.5 -> potential payout = stake * 2.5)
+  const initialEvents = useMemo(() => [
+    {
+      id: "e1",
+      title: "Meteor Dash — Alpha vs Beta",
+      markets: [
+        { id: "m1", name: "Alpha", odds: 1.8 },
+        { id: "m2", name: "Beta", odds: 2.05 },
+      ],
+      start: Date.now() + 1000 * 60 * 60, // +1h
+    },
+    {
+      id: "e2",
+      title: "Orbit Rally — Cruiser vs Nebula",
+      markets: [
+        { id: "m1", name: "Cruiser", odds: 1.45 },
+        { id: "m2", name: "Nebula", odds: 2.7 },
+      ],
+      start: Date.now() + 1000 * 60 * 30, // +30m
+    },
+    {
+      id: "e3",
+      title: "Comet Clash — Orion vs Vega",
+      markets: [
+        { id: "m1", name: "Orion", odds: 2.15 },
+        { id: "m2", name: "Vega", odds: 1.95 },
+      ],
+      start: Date.now() + 1000 * 60 * 10, // +10m
+    },
+  ], []);
+
+  const [events] = useState(initialEvents);
+
+  // simple RNG outcome simulation — for demo only
+  function simulateOutcome(odds) {
+    // Convert decimal odds to implied probability, then normalize a touch for randomness
+    const impliedProb = 1 / odds; // rough
+    const roll = Math.random();
+    return roll < impliedProb; // true -> win
+  }
+
+  function placeBet(eventId, marketId, marketName, marketOdds) {
+    setMessage("");
+    if (!stake || stake <= 0) {
+      setMessage("Enter a valid stake greater than 0.");
+      return;
+    }
+    if (stake > balance) {
+      setMessage("Insufficient balance. Top-up your wallet to place that stake.");
+      return;
+    }
+
+    // Deduct stake immediately (typical in many betting flows)
+    setBalance((b) => parseFloat((b - stake).toFixed(2)));
+
+    const potentialPayout = parseFloat((stake * marketOdds).toFixed(2));
+    const placedAt = new Date().toISOString();
+    const bet = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      eventId,
+      marketId,
+      marketName,
+      marketOdds,
+      stake: parseFloat(stake.toFixed ? stake.toFixed(2) : stake),
+      potentialPayout,
+      placedAt,
+      settled: false,
+    };
+
+    setBets((prev) => [bet, ...prev]);
+
+    // Simulate settlement after delay (demo). In production this would be server-driven.
+    setTimeout(() => {
+      const win = simulateOutcome(marketOdds);
+      settleBet(bet.id, win);
+    }, 1500 + Math.random() * 2500);
+  }
+
+  function settleBet(betId, win) {
+    setBets((prev) =>
+      prev.map((b) => {
+        if (b.id !== betId) return b;
+        const updated = { ...b, settled: true, win };
+        if (win) {
+          // credit payout to balance
+          setBalance((bal) => parseFloat((bal + b.potentialPayout).toFixed(2)));
+        }
+        return updated;
+      })
+    );
+  }
+
+  function quickStake(amount) {
+    setStake(amount);
+  }
+
+  function topUp(amount) {
+    // Demo top-up — in production call payment gateway
+    setBalance((b) => parseFloat((b + amount).toFixed(2)));
+    setMessage(`Top-up successful: +${amount}`);
+    setTimeout(() => setMessage(""), 2000);
+  }
+
+  // Simple helper to format currency
+  function fmt(n) {
+    return `\u20A6${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; // using Naira symbol as example
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-800 text-slate-100 p-6">
+      <div className="max-w-6xl mx-auto grid gap-6 lg:grid-cols-3">
+        {/* Left: Branding + Wallet */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="lg:col-span-1 bg-slate-900/60 p-6 rounded-2xl shadow-2xl"
+        >
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-500 flex items-center justify-center text-2xl font-bold">SJ</div>
+            <div>
+              <h1 className="text-xl font-semibold">SpaceJungle</h1>
+              <p className="text-sm opacity-70">Cosmic micro-betting demo</p>
+            </div>
+          </div>
+
+          <div className="mt-6 p-4 bg-slate-800/50 rounded-xl">
+            <div className="flex items-baseline justify-between">
+              <div className="text-sm opacity-80">Wallet balance</div>
+              <div className="text-2xl font-semibold">{fmt(balance)}</div>
+            </div>
+
+            <div className="mt-4 flex gap-2">
+              <button
+                onClick={() => topUp(50)}
+                className="px-3 py-2 rounded-lg bg-violet-600/90 hover:bg-violet-500 transition"
+              >
+                + Top-up 50
+              </button>
+              <button
+                onClick={() => topUp(200)}
+                className="px-3 py-2 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 transition"
+              >
+                + Top-up 200
+              </button>
+            </div>
+
+            <div className="mt-4">
+              <label className="text-sm opacity-80">Stake</label>
+              <div className="mt-2 flex gap-2">
+                <input
+                  type="number"
+                  value={stake}
+                  min={1}
+                  onChange={(e) => setStake(parseFloat(e.target.value || 0))}
+                  className="w-full bg-slate-700/40 rounded-lg p-2 text-slate-100"
+                />
+                <div className="flex flex-col gap-2">
+                  {[5, 10, 20, 50].map((amt) => (
+                    <button
+                      key={amt}
+                      onClick={() => quickStake(amt)}
+                      className="px-3 py-2 rounded-lg bg-slate-700/40 hover:bg-slate-700/60 transition"
+                    >
+                      {amt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {message && <div className="mt-2 text-sm text-amber-300">{message}</div>}
+            </div>
+          </div>
+
+          <div className="mt-6 text-sm opacity-70">
+            <strong>Note:</strong> This demo uses simulated settlement locally. For real betting you must integrate a secure server, authoritative event feed, KYC, age checks, and a licensed payment processor.
+          </div>
+        </motion.div>
+
+        {/* Middle: Events */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="lg:col-span-2 bg-slate-900/40 p-6 rounded-2xl shadow-2xl"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Live Space Events</h2>
+            <div className="text-sm opacity-70">Simulated demo — outcomes are randomized</div>
+          </div>
+
+          <div className="mt-4 grid gap-4">
+            {events.map((ev) => (
+              <div key={ev.id} className="p-4 bg-slate-800/30 rounded-xl grid md:grid-cols-3 gap-4">
+                <div className="md:col-span-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold">{ev.title}</div>
+                      <div className="text-xs opacity-70">Starts: {new Date(ev.start).toLocaleString()}</div>
+                    </div>
+                    <div className="text-sm opacity-60">Event ID: {ev.id}</div>
+                  </div>
+
+                  <div className="mt-3 grid gap-2 md:grid-cols-2">
+                    {ev.markets.map((m) => (
+                      <div key={m.id} className="p-3 bg-slate-900/40 rounded-lg flex items-center justify-between">
+                        <div>
+                          <div className="font-medium">{m.name}</div>
+                          <div className="text-xs opacity-70">Odds: {m.odds.toFixed(2)}</div>
+                        </div>
+                        <div className="flex flex-col items-end gap-2">
+                          <div className="text-sm opacity-80">Payout: {fmt(stake * m.odds)}</div>
+                          <button
+                            onClick={() => placeBet(ev.id, m.id, m.name, m.odds)}
+                            className="px-3 py-2 rounded-lg bg-fuchsia-600/90 hover:bg-fuchsia-500 transition"
+                          >
+                            Bet {fmt(stake)}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <div className="text-sm opacity-70">Quick actions</div>
+                  <button
+                    onClick={() => setSelectedEvent(ev)}
+                    className="px-3 py-2 rounded-lg bg-sky-600/80 hover:bg-sky-500 transition"
+                  >
+                    View bets
+                  </button>
+                  <button
+                    onClick={() => {
+                      // copy event id
+                      navigator.clipboard?.writeText(ev.id);
+                      setMessage(`Event ${ev.id} copied to clipboard.`);
+                      setTimeout(() => setMessage(""), 1700);
+                    }}
+                    className="px-3 py-2 rounded-lg bg-slate-700/40 hover:bg-slate-700/60 transition"
+                  >
+                    Copy ID
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Bet History / Settled */}
+          <div className="mt-6">
+            <h3 className="text-md font-semibold">Bet History</h3>
+            <div className="mt-3 grid gap-2">
+              {bets.length === 0 && <div className="text-sm opacity-70">No bets placed yet.</div>}
+              {bets.map((b) => (
+                <div key={b.id} className="p-3 rounded-xl bg-slate-800/60 flex items-center justify-between">
+                  <div>
+                    <div className="font-medium">{b.marketName} — {b.potentialPayout ? fmt(b.potentialPayout) : "-"}</div>
+                    <div className="text-xs opacity-70">Stake: {fmt(b.stake)} • Odds: {b.marketOdds.toFixed(2)} • Placed: {new Date(b.placedAt).toLocaleString()}</div>
+                    <div className="text-xs mt-1">Status: {b.settled ? (b.win ? <span className="text-emerald-300">Won</span> : <span className="text-rose-300">Lost</span>) : <span className="opacity-70">Pending</span>}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm opacity-70">{b.settled ? (b.win ? fmt(b.potentialPayout) : "-") : "-"}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </motion.div>
+      </div>
+
+      {/* Footer small print */}
+      <div className="max-w-6xl mx-auto mt-8 text-xs opacity-60">
+        <div>
+          SpaceJungle demo — for educational & development purposes only. Do not use for real-money operations without legal/licensing checks and secure server-side settlement. Always implement KYC/age verification and responsible gambling features.
+        </div>
+      </div>
+    </div>
+  );
+}
+
